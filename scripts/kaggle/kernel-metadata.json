@@ -1,0 +1,3 @@
+{"id": "julooriabhay/faers-glp1-bulk-filter", "title": "faers-glp1-bulk-filter", "code_file": "faers_filter.py",
+ "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": false, "enable_internet": true,
+ "dataset_sources": []}

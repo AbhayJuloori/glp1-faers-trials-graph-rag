@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "glp1-evidence"
+version = "0.1.0"
+description = "Graph RAG agent over openFDA FAERS reports, ClinicalTrials.gov trials and drug labels for GLP-1 drugs"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "pyspark==3.5.3",
+  "delta-spark==3.2.1",
+  "pandas>=2.1",
+  "pyarrow>=14",
+  "requests>=2.31",
+  "neo4j>=5.20",
+  "rank-bm25>=0.2.2",
+  "sentence-transformers>=3.0",
+  "langgraph>=0.2",
+  "langchain-core>=0.3",
+  "langchain-ollama>=0.2",
+  "langchain-openai>=0.2",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "matplotlib>=3.8", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
