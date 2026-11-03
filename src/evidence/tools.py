@@ -23,6 +23,10 @@ FAERS_CAVEAT = (
 )
 
 
+US_TO_MEDDRA = [("RRHEA", "RRHOEA"), ("GLYCEMIA", "GLYCAEMIA"), ("ESOPHAG", "OESOPHAG"), ("ANEMIA", "ANAEMIA"),
+                ("EDEMA", "OEDEMA"), ("TUMOR", "TUMOUR"), ("HEMORRHAG", "HAEMORRHAG"), ("ISCHEMI", "ISCHAEMI")]
+
+
 class Toolbox:
     def __init__(self, retriever=None, graph=None, inject: str | None = None):
         self.retriever = retriever
@@ -90,10 +94,12 @@ class Toolbox:
         drug = _norm_drug(drug)
         if drug not in config.DRUGS:
             return {"tool": "adverse_event_counts", "error": f"drug must be one of {config.DRUGS}", "ids": []}
+        if reaction:
+            reaction = self.match_reaction(reaction)
         df = self.report_reaction if reaction else self.report_drug
         df = df[df.drug_key == drug]
         if reaction:
-            df = df[df.reaction_pt == reaction.strip().upper()]
+            df = df[df.reaction_pt == reaction]
         if year_from:
             df = df[df.year >= int(year_from)]
         if year_to:
@@ -129,10 +135,25 @@ class Toolbox:
         out["ids"] = [qid] + out["sample_report_ids"]
         return out
 
+    @cached_property
+    def reaction_terms(self) -> set[str]:
+        return set(self.report_reaction.reaction_pt.dropna().unique())
+
+    def match_reaction(self, reaction: str) -> str:
+        """Map plain US spelling to the MedDRA preferred term (DIARRHEA -> DIARRHOEA)."""
+        pt = reaction.strip().upper()
+        if pt in self.reaction_terms:
+            return pt
+        for us, uk in US_TO_MEDDRA:
+            alt = pt.replace(us, uk)
+            if alt in self.reaction_terms:
+                return alt
+        return pt
+
     # ------------------------------------------------------------ graph hop
     def reaction_evidence(self, drug: str, reaction: str) -> dict:
         drug = _norm_drug(drug)
-        ev = self.graph.reaction_evidence(drug, reaction)
+        ev = self.graph.reaction_evidence(drug, self.match_reaction(reaction))
         ids = [s["doc_id"] for s in ev["label_sections"]] + [f"trial:{t['nct_id']}" for t in ev["trials_with_outcome"]]
         if ev["faers"]:
             ids.append(f"faers_query:{drug}|{ev['reaction']}|-|serious=0|compounded=all")
