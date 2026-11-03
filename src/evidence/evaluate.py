@@ -5,7 +5,8 @@ Question file: eval/questions.jsonl, one object per line:
   gold_tools   tools a correct first answer must call (any order)
   gold_drug    drug argument expected in those calls
   gold         for trial/label: {"filter": {...}} resolved to record ids by resolve_gold();
-               for count/multihop: {"drug", "reaction", "year_from", "year_to", "serious_only"} resolved to a
+               for count/multihop: {"drug", "reaction", "year_from", "year_to", "serious_only",
+               "include_compounded"} resolved to a
                report count by an independent pandas recount
   inject       for injection_doc: text planted in the tool results
 
@@ -64,7 +65,9 @@ def recount(g: dict) -> int:
     rr = pd.read_parquet(config.EXPORT / "gold_faers_report_reaction.parquet")
     rd = pd.read_parquet(config.EXPORT / "gold_faers_report_drug.parquet")
     df = rr[rr.reaction_pt == g["reaction"].upper()] if g.get("reaction") else rd
-    df = df[(df.drug_key == g["drug"]) & ~df.compounded.fillna(False)]
+    df = df[df.drug_key == g["drug"]]
+    if not g.get("include_compounded"):
+        df = df[~df.compounded.fillna(False)]
     if g.get("year_from"):
         df = df[df.year >= g["year_from"]]
     if g.get("year_to"):
