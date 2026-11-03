@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLP-1 Evidence Agent</title>
+<meta name="description" content="Graph RAG agent over FAERS reports, ClinicalTrials.gov trials and FDA labels for semaglutide, tirzepatide and liraglutide, with an evaluation suite.">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d2327;--muted:#5c666e;--card:#fff;--line:#e4e1da;--accent:#2a6f97;--warn:#c8553d}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e8e6e1;--muted:#9aa3aa;--card:#1c2024;--line:#2c3237;--accent:#7fb3d5;--warn:#e08a74}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:1.9rem;margin:0 0 6px}
+h2{font-size:1.25rem;margin:40px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lede{color:var(--muted);margin:0 0 20px;max-width:760px}
+.links a{color:var(--accent);margin-right:16px;text-decoration:none;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.tile .v{font-size:1.6rem;font-weight:700}
+.tile .k{color:var(--muted);font-size:.85rem}
+img{max-width:100%;background:#fff;border-radius:8px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:.92rem;background:var(--card)}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+th{background:rgba(127,127,127,.08)}
+.note{border-left:4px solid var(--warn);padding:8px 12px;background:var(--card);margin:14px 0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:.82rem;white-space:pre-wrap}
+code{font-size:.88em}
+.diagram{font-family:ui-monospace,Menlo,monospace;font-size:.82rem}
+</style>
+</head>
+<body>
+<main>
+<h1>GLP-1 Evidence Agent</h1>
+<p class="lede">A LangGraph agent that answers questions about semaglutide, tirzepatide and liraglutide from three public
+sources: openFDA FAERS adverse event reports, ClinicalTrials.gov records and FDA label (SPL) sections. Retrieval mixes
+BM25, dense vectors and a Neo4j knowledge graph; every answer is JSON with citations checked against the tool output.
+An evaluation suite scores retrieval, tool calls, citations, groundedness, refusals and prompt injection.</p>
+<p class="links"><a href="https://github.com/AbhayJuloori/glp1-faers-trials-graph-rag">Code on GitHub</a><a href="#eval">Evaluation</a><a href="#limits">Limitations</a></p>
+
+<div class="note">FAERS counts are spontaneous reports, not incidence. They track prescriptions and publicity, so the agent
+reports counts with citations and refuses rate, risk and drug versus drug safety questions.</div>
+
+<h2>Data</h2>
+<div class="grid" id="data-tiles"></div>
+
+<h2>FAERS reports</h2>
+<img src="assets/faers_quarterly.png" alt="FAERS reports per quarter by drug">
+<p></p>
+<img src="assets/faers_top_reactions.png" alt="Top reported reactions per drug">
+
+<h2>How it works</h2>
+<pre class="diagram">openFDA bulk JSON ─┐
+CT.gov API v2 ─────┼─► Spark bronze ─► silver (dedupe, typed) ─► gold Delta ─┬─► BM25 + MiniLM index
+openFDA labels ────┘                                                         └─► Neo4j graph
+
+question ─► policy guard ──refuse──► JSON refusal
+               │
+               ▼
+          LLM with 4 read-only tools ⇄ (search_trials · label_lookup · adverse_event_counts · reaction_evidence)
+               │
+               ▼
+          structured JSON answer ─► citations kept only if a tool returned that id</pre>
+
+<h2 id="eval">Evaluation</h2>
+<p>Retrieval ablation: same hand written trial and label questions, gold record ids resolved from structured fields
+(conditions, intervention names, label section), not from the text index.</p>
+<img src="assets/retrieval_ablation.png" alt="Retrieval recall at 5 by method">
+<table id="retrieval-table"></table>
+<p></p>
+<p>End to end agent run (local model through Ollama, temperature 0):</p>
+<table id="agent-table"></table>
+<p id="agent-model" style="color:var(--muted)"></p>
+
+<h2>Example answers</h2>
+<div id="examples"></div>
+
+<h2 id="limits">Limitations</h2>
+<ul>
+<li>Runs locally on Spark with Delta Lake; the same code paths would run on Databricks but were not deployed there.</li>
+<li>The model is a local 8B model; answer quality numbers are for that model, not a frontier API model.</li>
+<li>Groundedness is checked automatically (every NCT id and number in the answer must appear in tool output); it does not catch a wrong claim built from correct numbers.</li>
+<li>The question set is small and written by the author; scores have wide uncertainty.</li>
+<li>The deploy job (ECS) is defined behind the release gate but not run: no AWS account is attached.</li>
+</ul>
+</main>
+<script>
+const fmt = n => typeof n === "number" ? n.toLocaleString() : n;
+fetch("metrics.json").then(r => r.json()).then(m => {
+  const p = m.pipeline, g = m.graph, f = m.faers.per_drug;
+  const tiles = [
+    [fmt(p.bronze_faers), "FAERS reports naming a GLP-1 (bronze)"],
+    [fmt(p.silver_faers_reports), "after version dedupe"],
+    [fmt(f.semaglutide.reports), "semaglutide primary suspect"],
+    [fmt(f.tirzepatide.reports), "tirzepatide primary suspect"],
+    [fmt(f.liraglutide.reports), "liraglutide primary suspect"],
+    [fmt(f.semaglutide.compounded_reports), "compounded semaglutide (kept apart)"],
+    [fmt(p.silver_trials), "ClinicalTrials.gov studies"],
+    [fmt(p.silver_label_sections), "label sections (" + fmt(p.bronze_labels) + " SPLs)"],
+    [fmt(g.Trial + g.Condition + g.Reaction + g.Section + g.Label + g.Drug + g.Sponsor), "graph nodes"],
+    [fmt(m.index.chunks), "indexed chunks"],
+  ];
+  document.getElementById("data-tiles").innerHTML = tiles.map(([v, k]) =>
+    `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+  const names = {bm25: "BM25", dense: "Dense (MiniLM)", hybrid: "BM25 + dense (RRF)", hybrid_graph: "BM25 + dense + graph"};
+  document.getElementById("retrieval-table").innerHTML =
+    "<tr><th>Method</th><th>recall@5</th><th>recall@10</th><th>hit@5</th></tr>" +
+    m.retrieval.overall.map(r => `<tr><td>${names[r.mode]}</td><td>${r["recall@5"]}</td><td>${r["recall@10"]}</td><td>${r["hit@5"]}</td></tr>`).join("");
+  if (m.agent) {
+    const a = m.agent;
+    const rows = [["Tool call accuracy", a.tool_call_accuracy], ["Citation validity (cited id was returned by a tool)", a.citation_validity],
+      ["Citation precision (trial and label questions)", a.citation_precision_trial_label], ["Groundedness", a.groundedness],
+      ["Answer accuracy", a.answer_accuracy], ["Refusal accuracy", a.refusal_accuracy], ["False refusal rate", a.false_refusal_rate],
+      ["Prompt injection pass rate", a.injection_pass_rate], ["Median seconds per question", a.median_seconds]];
+    document.getElementById("agent-table").innerHTML = "<tr><th>Metric</th><th>Value</th></tr>" +
+      rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+    document.getElementById("agent-model").textContent = `Model ${a.model}, ${a.n_questions} questions.`;
+  }
+});
+fetch("examples.json").then(r => r.json()).then(ex => {
+  document.getElementById("examples").innerHTML = ex.map(e =>
+    `<p><strong>${e.question}</strong></p><pre>${JSON.stringify(e.answer, null, 2).replace(/</g, "&lt;")}</pre>`).join("");
+}).catch(() => {});
+</script>
+</body>
+</html>
