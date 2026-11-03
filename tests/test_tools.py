@@ -31,3 +31,18 @@ def test_unknown_drug_and_tool(export_dir):
     assert "error" in tb.adverse_event_counts("metformin")
     assert tb.call("delete_records", {})["error"] == "unknown tool"
     assert "bad arguments" in tb.call("adverse_event_counts", {"nope": 1})["error"]
+
+
+def test_phase_normalisation():
+    from evidence.tools import _phase_digit
+
+    assert {_phase_digit(p) for p in ["Phase 3", "PHASE3", "3", "phase III", "PHASE_3"]} == {"PHASE3"}
+
+
+def test_tool_exceptions_become_errors(export_dir):
+    class Boom:
+        def search(self, *a, **k):
+            raise ValueError("index missing")
+
+    out = Toolbox(retriever=Boom()).call("search_trials", {"query": "x"})
+    assert out["error"].startswith("ValueError")

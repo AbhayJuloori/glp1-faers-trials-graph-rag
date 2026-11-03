@@ -53,12 +53,13 @@ class Toolbox:
         rows = []
         for h in hits:
             t = self.trials.loc[h.record_id]
-            if phase and phase.upper().replace(" ", "") not in (t.phases or "").replace("_", ""):
+            phases = t.phases if isinstance(t.phases, str) else ""
+            if phase and _phase_digit(phase) not in phases:
                 continue
-            if status and status.upper() != (t.status or ""):
+            if status and status.upper().replace(" ", "_") != (t.status or ""):
                 continue
             rows.append({"id": h.doc_id, "nct_id": h.record_id, "title": t.title, "status": t.status,
-                         "phases": t.phases, "enrollment": None if pd.isna(t.enrollment) else int(t.enrollment),
+                         "phases": phases or "NA", "enrollment": None if pd.isna(t.enrollment) else int(t.enrollment),
                          "sponsor": t.lead_sponsor, "conditions": list(t.conditions)[:6],
                          "primary_outcomes": list(t.primary_outcomes)[:3] if t.primary_outcomes is not None else [],
                          "summary": (t.brief_summary or "")[:400]})
@@ -168,6 +169,15 @@ class Toolbox:
             return fn(**args)
         except TypeError as err:
             return {"tool": name, "error": f"bad arguments: {err}", "ids": []}
+        except Exception as err:  # a tool failure goes back to the model as data, not a crash
+            return {"tool": name, "error": f"{type(err).__name__}: {err}", "ids": []}
+
+
+def _phase_digit(phase: str) -> str:
+    """'Phase 3', 'PHASE3', '3', 'phase III' -> 'PHASE3' (as stored in CT.gov phases)."""
+    p = phase.upper().replace(" ", "").replace("_", "").replace("PHASE", "")
+    p = {"I": "1", "II": "2", "III": "3", "IV": "4"}.get(p, p)
+    return f"PHASE{p}"
 
 
 def _norm_drug(drug: str | None) -> str | None:
