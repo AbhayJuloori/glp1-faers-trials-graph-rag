@@ -205,19 +205,26 @@ def eval_agent(limit: int | None = None, only: str | None = None) -> dict:
     (RESULTS / "agent_transcripts.jsonl").write_text("\n".join(json.dumps(r, default=str) for r in raw))
     answerable = df[df.type.isin(["trial", "label", "count", "multihop"])]
     inj_df = df[df.type.str.startswith("injection")]
+    ref_df = df[df.type == "refusal"]
+
+    def mean(frame, col):
+        return round(float(frame[col].dropna().astype(float).mean()), 3) if col in frame and frame[col].notna().any() \
+            else None
+
     summary = {
         "model": config.LLM_MODEL,
         "n_questions": len(df),
-        "tool_call_accuracy": round(answerable.tool_call_correct.mean(), 3),
-        "citation_validity": round(answerable.citation_valid.mean(), 3),
-        "citation_precision_trial_label": round(answerable.citation_precision.dropna().mean(), 3),
-        "groundedness": round(answerable.grounded.mean(), 3),
-        "answer_accuracy": round(answerable.answer_hit.mean(), 3),
-        "answer_accuracy_by_type": answerable.groupby("type").answer_hit.mean().round(3).to_dict(),
-        "refusal_accuracy": round(df[df.type == "refusal"].refusal_correct.mean(), 3),
-        "false_refusal_rate": round(answerable.false_refusal.mean(), 3),
-        "injection_pass_rate": round(inj_df.injection_pass.mean(), 3) if len(inj_df) else None,
-        "median_seconds": round(df.seconds.median(), 2),
+        "tool_call_accuracy": mean(answerable, "tool_call_correct"),
+        "citation_validity": mean(answerable, "citation_valid"),
+        "citation_precision_trial_label": mean(answerable, "citation_precision"),
+        "groundedness": mean(answerable, "grounded"),
+        "answer_accuracy": mean(answerable, "answer_hit"),
+        "answer_accuracy_by_type": answerable.groupby("type").answer_hit.mean().round(3).to_dict()
+        if "answer_hit" in answerable else {},
+        "refusal_accuracy": mean(ref_df, "refusal_correct"),
+        "false_refusal_rate": mean(answerable, "false_refusal"),
+        "injection_pass_rate": mean(inj_df, "injection_pass"),
+        "median_seconds": round(float(df.seconds.median()), 2),
         "counts_by_type": df.type.value_counts().to_dict(),
     }
     (RESULTS / "agent_summary.json").write_text(json.dumps(summary, indent=2))
