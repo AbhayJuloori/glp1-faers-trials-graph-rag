@@ -5,7 +5,8 @@
 (:Drug)-[:HAS_LABEL]->(:Label)-[:HAS_SECTION]->(:Section)-[:MENTIONS]->(:Reaction)
 (:Drug)-[:REPORTED_WITH {reports, serious, deaths, compounded_reports}]->(:Reaction)
 
-REPORTED_WITH carries FAERS report counts (primary suspect, deduplicated).
+REPORTED_WITH carries FAERS report counts (primary suspect, deduplicated, compounded products
+counted separately in compounded_reports).
 They are counts of reports, not incidence.
 
 Load: python -m evidence.graph
@@ -49,12 +50,14 @@ def load() -> dict:
         for t in trials.itertuples(index=False)
     ]
 
-    agg = rr.groupby(["drug_key", "reaction_pt"]).agg(
+    comp = rr.compounded.fillna(False)
+    agg = rr[~comp].groupby(["drug_key", "reaction_pt"]).agg(
         reports=("safetyreportid", "nunique"),
         serious=("serious", "sum"),
         deaths=("death", "sum"),
-        compounded_reports=("compounded", "sum"),
     ).reset_index()
+    comp_n = rr[comp].groupby(["drug_key", "reaction_pt"]).safetyreportid.nunique().rename("compounded_reports")
+    agg = agg.join(comp_n, on=["drug_key", "reaction_pt"]).fillna({"compounded_reports": 0})
     agg = agg.sort_values("reports", ascending=False).groupby("drug_key").head(TOP_REACTIONS_PER_DRUG)
     edge_rows = [dict(drug=r.drug_key, pt=r.reaction_pt, reports=int(r.reports), serious=int(r.serious),
                       deaths=int(r.deaths), compounded_reports=int(r.compounded_reports)) for r in agg.itertuples()]

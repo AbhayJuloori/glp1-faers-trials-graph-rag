@@ -156,7 +156,7 @@ class Toolbox:
         ev = self.graph.reaction_evidence(drug, self.match_reaction(reaction))
         ids = [s["doc_id"] for s in ev["label_sections"]] + [f"trial:{t['nct_id']}" for t in ev["trials_with_outcome"]]
         if ev["faers"]:
-            ids.append(f"faers_query:{drug}|{ev['reaction']}|-|serious=0|compounded=all")
+            ids.append(f"faers_query:{drug}|{ev['reaction']}|-|serious=0|compounded=0")
         return {"tool": "reaction_evidence", **ev, "caveat": FAERS_CAVEAT, "ids": ids}
 
     def call(self, name: str, args: dict) -> dict:

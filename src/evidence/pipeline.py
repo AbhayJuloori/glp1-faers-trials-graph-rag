@@ -109,7 +109,7 @@ def silver_faers(spark: SparkSession) -> dict:
             F.concat_ws(" ", "medicinal_product", "active_substance", "openfda_generic", "openfda_brand"),
         )
         .withColumn("drug_key", drug_key_col(F.col("_name_text")))
-        .withColumn("compounded", F.col("medicinal_product").rlike("(?i)COMPOUND"))
+        .withColumn("compounded", F.coalesce(F.col("medicinal_product").rlike("(?i)" + config.COMPOUNDED.pattern), F.lit(False)))
         .withColumn("primary_suspect", F.col("characterization") == 1)
         .drop("_name_text")
     )

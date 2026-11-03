@@ -29,7 +29,7 @@ def lake(tmp_path_factory):
         _report("1", 1, "20230101", [("OZEMPIC", 1, "ORAL SEMAGLUTIDE")], ["NAUSEA"]),
         _report("1", 2, "20230301", [("OZEMPIC", 1, "ORAL SEMAGLUTIDE")], ["NAUSEA", "VOMITING"]),  # follow up
         _report("2", 1, "20240101", [("METFORMIN", 1, "METFORMIN"), ("MOUNJARO", 2, "TIRZEPATIDE")], ["DIARRHOEA"]),
-        _report("3", 1, "20240201", [("COMPOUNDED SEMAGLUTIDE", 1, None)], ["NAUSEA"], serious=2),
+        _report("3", 1, "20240201", [("CYANOCOBALAMIN\\\\SEMAGLUTIDE", 1, None)], ["NAUSEA"], serious=2),
     ]
     with gzip.open(raw / "faers" / "a.jsonl.gz", "wt") as fh:
         fh.write("\n".join(json.dumps(r) for r in reports))

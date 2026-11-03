@@ -30,7 +30,12 @@ DRUG_PATTERNS = {
     "liraglutide": re.compile(r"LIRAGLUTIDE|VICTOZA|SAXENDA|XULTOPHY", re.I),
 }
 BRANDS = ["OZEMPIC", "WEGOVY", "RYBELSUS", "MOUNJARO", "ZEPBOUND", "VICTOZA", "SAXENDA", "XULTOPHY"]
-COMPOUNDED = re.compile(r"COMPOUND", re.I)
+# No product says "compounded" in FAERS. Compounded semaglutide and tirzepatide show up as the
+# molecule mixed with additives no approved GLP-1 product contains (B12, B6, glycine, L-carnitine,
+# NAD). Bare generic names ("SEMAGLUTIDE") may also be compounded but cannot be told apart.
+COMPOUNDED = re.compile(
+    r"COMPOUND|COBALAMIN|PYRIDOXINE|GLYCINE|LEVOCARNITINE|CARNITINE|NIACINAMIDE|NADIDE|INOSITOL|"
+    r"METHIONINE|CHOLINE|CITRULLINE|CHROMIUM", re.I)
 DRUGS = list(DRUG_PATTERNS)
 
 # SPL sections kept for retrieval (openFDA drug/label field names).

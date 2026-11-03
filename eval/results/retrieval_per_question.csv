@@ -146,4 +146,4 @@ l11,label,hybrid_graph,8,0.6,0.375,1.0
 l12,label,bm25,19,0.0,0.3,0.0
 l12,label,dense,19,1.0,1.0,1.0
 l12,label,hybrid,19,0.8,0.5,1.0
-l12,label,hybrid_graph,19,0.8,0.5,1.0
+l12,label,hybrid_graph,19,0.6,0.4,1.0

@@ -25,8 +25,8 @@
     {
       "type": "label",
       "mode": "hybrid_graph",
-      "recall@5": 0.757,
-      "recall@10": 0.761,
+      "recall@5": 0.74,
+      "recall@10": 0.753,
       "hit@5": 0.917
     },
     {
@@ -79,8 +79,8 @@
     },
     {
       "mode": "hybrid_graph",
-      "recall@5": 0.747,
-      "recall@10": 0.763,
+      "recall@5": 0.742,
+      "recall@10": 0.76,
       "hit@5": 0.946
     }
   ]
