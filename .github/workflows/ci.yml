@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  release-gate:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check committed eval report against thresholds
+        run: python scripts/release_gate.py
+
+  deploy-staging:
+    # Staged deploy: only from main, only after the gate passes, only when AWS is configured.
+    needs: release-gate
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build and push image
+        run: |
+          docker build -t ${{ steps.ecr.outputs.registry }}/glp1-evidence-agent:${{ github.sha }} .
+          docker push ${{ steps.ecr.outputs.registry }}/glp1-evidence-agent:${{ github.sha }}
+      - uses: aws-actions/amazon-ecs-render-task-definition@v1
+        id: render
+        with:
+          task-definition: deploy/ecs-task-definition.json
+          container-name: api
+          image: ${{ steps.ecr.outputs.registry }}/glp1-evidence-agent:${{ github.sha }}
+      - uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: glp1-evidence-staging
+          cluster: glp1-evidence
+          wait-for-service-stability: true

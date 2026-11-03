@@ -1,0 +1,25 @@
+{
+  "family": "glp1-evidence-agent",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "4096",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "containerDefinitions": [
+    {
+      "name": "api",
+      "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/glp1-evidence-agent:latest",
+      "portMappings": [{"containerPort": 8000, "protocol": "tcp"}],
+      "environment": [
+        {"name": "LLM_PROVIDER", "value": "openai_compatible"},
+        {"name": "NEO4J_URI", "value": "neo4j+s://YOUR_AURA_INSTANCE.databases.neo4j.io"}
+      ],
+      "secrets": [
+        {"name": "OPENAI_API_KEY", "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/glp1/llm_key"},
+        {"name": "NEO4J_PASSWORD", "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/glp1/neo4j_password"}
+      ],
+      "healthCheck": {"command": ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\""]},
+      "logConfiguration": {"logDriver": "awslogs", "options": {"awslogs-group": "/ecs/glp1-evidence", "awslogs-region": "us-east-1", "awslogs-stream-prefix": "api"}}
+    }
+  ]
+}
