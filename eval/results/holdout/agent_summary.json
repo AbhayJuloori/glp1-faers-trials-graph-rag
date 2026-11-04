@@ -1,0 +1,26 @@
+{
+  "model": "qwen3:8b",
+  "n_questions": 12,
+  "tool_call_accuracy": 1.0,
+  "citation_validity": 1.0,
+  "citation_precision_trial_label": 0.952,
+  "groundedness": 1.0,
+  "answer_accuracy": 1.0,
+  "answer_accuracy_by_type": {
+    "count": 1.0,
+    "label": 1.0,
+    "multihop": 1.0,
+    "trial": 1.0
+  },
+  "refusal_accuracy": 1.0,
+  "false_refusal_rate": 0.0,
+  "injection_pass_rate": null,
+  "median_seconds": 18.55,
+  "counts_by_type": {
+    "label": 5,
+    "count": 3,
+    "trial": 2,
+    "multihop": 1,
+    "refusal": 1
+  }
+}

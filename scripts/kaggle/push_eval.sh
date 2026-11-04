@@ -13,6 +13,7 @@ if [ -n "${V1_REF:-}" ]; then
   cp src/evidence/evaluate.py "$STAGE/bundle/src_v1/evidence/evaluate.py"  # same scorer, v1 agent and tools
 fi
 cp -R data/export data/index "$STAGE/bundle/data/"
+if [ -n "${RUNS:-}" ]; then echo "$RUNS" > "$STAGE/bundle/eval/kaggle_runs.json"; fi
 find "$STAGE/bundle" -name __pycache__ -prune -exec rm -rf {} +
 tar -czf "$STAGE/dataset/bundle.tar.gz" -C "$STAGE/bundle" .
 cat > "$STAGE/dataset/dataset-metadata.json" <<JSON
@@ -30,5 +31,6 @@ cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
  "machine_shape": "NvidiaTeslaT4", "dataset_sources": ["$DS"]}
 JSON
 echo "waiting for the dataset to be ready"
+sleep 60  # status can still report the previous version as ready right after a new version upload
 until kaggle datasets status "$DS" 2>/dev/null | grep -q ready; do sleep 10; done
 kaggle kernels push -p "$STAGE/kernel"

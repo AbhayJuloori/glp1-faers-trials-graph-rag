@@ -65,6 +65,12 @@ runs = [  # (code dir, question file, results dir)
     ("src", "eval/holdout.jsonl", "eval/results/holdout"),
     ("src_v1", "eval/holdout.jsonl", "eval/results/holdout_v1"),
 ]
+# a bundle may limit the runs, e.g. to rescore only the v1 holdout
+sel = f"{WORK}/eval/kaggle_runs.json"
+if os.path.exists(sel):
+    import json
+    keep = set(json.load(open(sel)))
+    runs = [r for r in runs if r[2] in keep]
 for code, qfile, out in runs:
     if not os.path.isdir(f"{WORK}/{code}"):
         continue

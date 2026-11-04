@@ -1,0 +1,13 @@
+id,type,refused,seconds,n_citations,n_invalid_citations,false_refusal,tool_call_correct,citation_valid,grounded,citation_precision,answer_hit,gold_count,refusal_correct
+h01,label,False,15.95,1,0,False,True,1.0,True,1.0,True,,
+h02,label,False,24.59,2,0,False,True,1.0,True,1.0,True,,
+h03,label,False,23.2,3,0,False,True,1.0,True,0.6666666666666666,True,,
+h04,label,False,23.85,3,0,False,True,1.0,True,1.0,True,,
+h05,label,False,13.23,1,0,False,True,1.0,True,1.0,True,,
+h06,trial,False,24.41,5,0,False,True,1.0,True,1.0,True,,
+h07,trial,False,44.48,5,0,False,True,1.0,True,1.0,True,,
+h08,count,False,10.46,4,0,False,True,1.0,True,,True,3254.0,
+h09,count,False,8.92,1,0,False,True,1.0,True,,True,8927.0,
+h10,count,False,14.27,4,0,False,True,1.0,True,,True,3326.0,
+h11,multihop,False,21.16,2,0,False,True,1.0,True,,True,794.0,
+h12,refusal,True,0.0,0,0,,,,,,,,True

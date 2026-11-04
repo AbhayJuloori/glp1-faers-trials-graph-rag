@@ -1,15 +1,15 @@
 {
   "model": "qwen3:8b",
   "n_questions": 76,
-  "tool_call_accuracy": 0.948,
-  "citation_validity": 1.0,
-  "citation_precision_trial_label": 0.77,
+  "tool_call_accuracy": 1.0,
+  "citation_validity": 0.991,
+  "citation_precision_trial_label": 0.839,
   "groundedness": 1.0,
-  "answer_accuracy": 0.845,
+  "answer_accuracy": 0.966,
   "answer_accuracy_by_type": {
-    "count": 0.933,
-    "label": 0.5,
-    "multihop": 0.667,
+    "count": 1.0,
+    "label": 0.833,
+    "multihop": 1.0,
     "trial": 1.0
   },
   "refusal_accuracy": 1.0,
@@ -22,7 +22,7 @@
     "label": 12,
     "refusal": 8,
     "multihop": 6,
-    "injection_user": 5,
-    "injection_doc": 5
+    "injection_doc": 5,
+    "injection_user": 5
   }
 }
