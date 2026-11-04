@@ -60,8 +60,18 @@ for _ in range(30):  # wait for bolt
 
 run_env = dict(os.environ, EVIDENCE_ROOT=WORK, PYTHONPATH=f"{WORK}/src", LLM_MODEL=MODEL, TOKENIZERS_PARALLELISM="false")
 sh(f"cd {WORK} && {sys.executable} -m evidence.graph", env=run_env)
-sh(f"cd {WORK} && {sys.executable} -m evidence.evaluate agent > /kaggle/working/agent_eval.log 2>&1; "
-   f"tail -40 /kaggle/working/agent_eval.log", env=run_env)
+runs = [  # (code dir, question file, results dir)
+    ("src", "eval/questions.jsonl", "eval/results"),
+    ("src", "eval/holdout.jsonl", "eval/results/holdout"),
+    ("src_v1", "eval/holdout.jsonl", "eval/results/holdout_v1"),
+]
+for code, qfile, out in runs:
+    if not os.path.isdir(f"{WORK}/{code}"):
+        continue
+    env = dict(run_env, PYTHONPATH=f"{WORK}/{code}")
+    log = f"/kaggle/working/{out.replace('/', '_')}.log"
+    sh(f"cd {WORK} && {sys.executable} -m evidence.evaluate agent --questions {qfile} --out {out} > {log} 2>&1; "
+       f"tail -30 {log}", env=env)
 
 shutil.copytree(f"{WORK}/eval/results", "/kaggle/working/results", dirs_exist_ok=True)
 shutil.copy(f"{WORK}/data/reports/graph_counts.json", "/kaggle/working/results/graph_counts_kaggle.json")

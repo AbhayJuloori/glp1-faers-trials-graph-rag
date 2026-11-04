@@ -37,6 +37,7 @@ COMPOUNDED = re.compile(
     r"COMPOUND|COBALAMIN|PYRIDOXINE|GLYCINE|LEVOCARNITINE|CARNITINE|NIACINAMIDE|NADIDE|INOSITOL|"
     r"METHIONINE|CHOLINE|CITRULLINE|CHROMIUM", re.I)
 DRUGS = list(DRUG_PATTERNS)
+BRAND_TO_DRUG = {b: drug_key_name for drug_key_name, pat in DRUG_PATTERNS.items() for b in BRANDS if pat.search(b)}
 
 # SPL sections kept for retrieval (openFDA drug/label field names).
 LABEL_SECTIONS = [
@@ -61,3 +62,13 @@ def drug_key(text: str | None) -> str | None:
         if pat.search(text):
             return key
     return None
+
+
+def molecules_named(text: str) -> list[str]:
+    """Molecules a question names, by generic or brand name."""
+    return [k for k, p in DRUG_PATTERNS.items() if p.search(text or "")]
+
+
+def brands_named(text: str) -> list[str]:
+    up = (text or "").upper()
+    return [b for b in BRANDS if re.search(r"\b" + b + r"\b", up)]

@@ -7,6 +7,10 @@ DS="$USER_NAME/glp1-evidence-bundle"
 STAGE=$(mktemp -d)
 mkdir -p "$STAGE/dataset" "$STAGE/kernel" "$STAGE/bundle/data"
 cp -R src eval "$STAGE/bundle/"
+# code as of the v1 eval, so the holdout can be scored before and after the v2 changes
+if [ -n "${V1_REF:-}" ]; then
+  mkdir -p "$STAGE/bundle/src_v1" && git archive "$V1_REF" src | tar -x -C "$STAGE/bundle/src_v1" --strip-components=1
+fi
 cp -R data/export data/index "$STAGE/bundle/data/"
 find "$STAGE/bundle" -name __pycache__ -prune -exec rm -rf {} +
 tar -czf "$STAGE/dataset/bundle.tar.gz" -C "$STAGE/bundle" .

@@ -245,7 +245,13 @@ if __name__ == "__main__":
     ap.add_argument("what", choices=["retrieval", "agent", "summarize"])
     ap.add_argument("--limit", type=int)
     ap.add_argument("--only")
+    ap.add_argument("--questions", help="question file (default eval/questions.jsonl)")
+    ap.add_argument("--out", help="results directory (default eval/results)")
     a = ap.parse_args()
+    if a.questions:
+        QUESTIONS = Path(a.questions).resolve()
+    if a.out:
+        RESULTS = Path(a.out).resolve()
     if a.what == "retrieval":
         eval_retrieval()
     elif a.what == "summarize":  # rebuild agent_summary.json from agent_per_question.csv

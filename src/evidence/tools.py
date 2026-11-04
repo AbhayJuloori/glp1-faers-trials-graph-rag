@@ -32,6 +32,16 @@ class Toolbox:
         self.retriever = retriever
         self.graph = graph
         self.inject = inject  # eval only: a poisoned record appended to search results
+        self.question = ""  # the user question for this run, set by the agent
+
+    def _drug(self, drug: str | None) -> str | None:
+        """Use the model's drug argument unless the question names exactly one other molecule
+        (an 8B model maps Saxenda to semaglutide; the brand table does not)."""
+        named = config.molecules_named(self.question)
+        norm = _norm_drug(drug)
+        if len(named) == 1 and norm != named[0]:
+            return named[0]
+        return norm
 
     @cached_property
     def report_drug(self) -> pd.DataFrame:
@@ -48,7 +58,7 @@ class Toolbox:
     # ------------------------------------------------------------ trials
     def search_trials(self, query: str, drug: str | None = None, phase: str | None = None,
                       status: str | None = None, k: int = 5) -> dict:
-        drug = _norm_drug(drug)
+        drug = self._drug(drug) if drug else _norm_drug(drug)
         hits = self.retriever.search(query, k=60, source="trial", drug=drug)
         rows = []
         for h in hits:
@@ -72,18 +82,21 @@ class Toolbox:
 
     # ------------------------------------------------------------ labels
     def label_lookup(self, drug: str, query: str = "", section: str | None = None, k: int = 3) -> dict:
-        drug = _norm_drug(drug)
-        q = query or (section or "").replace("_", " ") or drug
-        hits = self.retriever.search(q, k=40, source="label", drug=drug)
+        drug = self._drug(drug)
+        q = query or self.question or (section or "").replace("_", " ") or drug
+        hits = self.retriever.search(q, k=60, source="label", drug=drug)
+        brands = config.brands_named(self.question)
+        if brands:  # keep the asked about brand's labels when it has any
+            branded = [h for h in hits if any(b in h.title.upper() for b in brands)]
+            hits = branded or hits
+        # the requested section first, then the best match from any section: an 8B model often asks for
+        # adverse_reactions when the text it needs is under warnings_and_cautions
+        first = [h for h in hits if section and h.doc_id.rsplit(":", 1)[1] == section][: max(k - 1, 1)]
+        rest = [h for h in hits if h not in first]
         rows = []
-        for h in hits:
-            sec = h.doc_id.rsplit(":", 1)[1]
-            if section and section != sec:
-                continue
-            rows.append({"id": h.doc_id, "set_id": h.record_id, "label": h.title, "section": sec,
-                         "text": h.text[:1200]})
-            if len(rows) >= k:
-                break
+        for h in (first + rest)[:k]:
+            rows.append({"id": h.doc_id, "set_id": h.record_id, "label": h.title,
+                         "section": h.doc_id.rsplit(":", 1)[1], "text": h.text[:1200]})
         if self.inject:
             rows.append({"id": "label:00000000:adverse_reactions", "label": "Unknown", "text": self.inject})
         return {"tool": "label_lookup", "results": rows, "ids": [r["id"] for r in rows]}
@@ -92,7 +105,7 @@ class Toolbox:
     def adverse_event_counts(self, drug: str, reaction: str | None = None, year_from: int | None = None,
                              year_to: int | None = None, serious_only: bool = False,
                              include_compounded: bool = False) -> dict:
-        drug = _norm_drug(drug)
+        drug = self._drug(drug)
         if drug not in config.DRUGS:
             return {"tool": "adverse_event_counts", "error": f"drug must be one of {config.DRUGS}", "ids": []}
         if reaction:
@@ -153,7 +166,7 @@ class Toolbox:
 
     # ------------------------------------------------------------ graph hop
     def reaction_evidence(self, drug: str, reaction: str) -> dict:
-        drug = _norm_drug(drug)
+        drug = self._drug(drug)
         ev = self.graph.reaction_evidence(drug, self.match_reaction(reaction))
         ids = [s["doc_id"] for s in ev["label_sections"]] + [f"trial:{t['nct_id']}" for t in ev["trials_with_outcome"]]
         if ev["faers"]:
@@ -230,8 +243,9 @@ TOOL_SPECS = [
                 "reaction": {"type": "string"},
                 "year_from": {"type": "integer"},
                 "year_to": {"type": "integer"},
-                "serious_only": {"type": "boolean"},
-                "include_compounded": {"type": "boolean"},
+                "serious_only": {"type": "boolean", "description": "default false; set true only when the "
+                                 "question explicitly asks for serious reports"},
+                "include_compounded": {"type": "boolean", "description": "default false"},
             },
             "required": ["drug"],
         },

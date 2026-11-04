@@ -113,7 +113,11 @@ def build(toolbox: Toolbox, llm=None):
         if reason:
             return {"result": {"answer": REFUSALS[reason], "citations": [], "refused": True,
                                "refusal_reason": reason}}
-        return {"messages": [SystemMessage(SYSTEM), HumanMessage(state["question"])], "rounds": 0,
+        q = state["question"]
+        brands = config.brands_named(q)
+        hint = ("\n\n(Brand names in this question: " + ", ".join(f"{b.title()} = {config.BRAND_TO_DRUG[b]}"
+                for b in brands) + ")") if brands else ""
+        return {"messages": [SystemMessage(SYSTEM), HumanMessage(q + hint)], "rounds": 0,
                 "tool_calls": [], "seen_ids": []}
 
     def agent(state: State) -> State:
@@ -174,6 +178,7 @@ class EvidenceAgent:
 
     def ask(self, question: str) -> dict:
         t0 = time.time()
+        self.toolbox.question = question
         state = self.app.invoke({"question": question}, config={"recursion_limit": 20})
         res = dict(state["result"])
         res["tool_calls"] = state.get("tool_calls", [])
