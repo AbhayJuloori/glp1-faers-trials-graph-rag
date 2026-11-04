@@ -24,9 +24,18 @@ def sh(cmd, **kw):
     subprocess.run(cmd, shell=True, check=True, **kw)
 
 
+# Kaggle may hand the bundle over as the archive or already extracted
 os.makedirs(WORK, exist_ok=True)
-with tarfile.open(glob.glob("/kaggle/input/**/bundle.tar.gz", recursive=True)[0]) as tar:
-    tar.extractall(WORK)
+archives = glob.glob("/kaggle/input/**/bundle.tar.gz", recursive=True)
+extracted = glob.glob("/kaggle/input/**/src/evidence/agent.py", recursive=True)
+if archives:
+    with tarfile.open(archives[0]) as tar:
+        tar.extractall(WORK)
+elif extracted:
+    shutil.copytree(os.path.dirname(os.path.dirname(os.path.dirname(extracted[0]))), WORK, dirs_exist_ok=True)
+else:
+    sh("find /kaggle/input -maxdepth 4 | head -50")
+    raise SystemExit("bundle not found")
 
 sh(f"{sys.executable} -m pip install -q langgraph==1.2.19 langchain-core==1.7.4 langchain-ollama==1.1.0 "
    "langchain-openai==1.7.3 neo4j==6.4.1 rank-bm25==0.2.2")
