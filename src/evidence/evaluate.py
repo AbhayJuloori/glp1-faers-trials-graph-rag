@@ -174,6 +174,34 @@ def score(q: dict, res: dict) -> dict:
     return s
 
 
+def summarize(df: pd.DataFrame) -> dict:
+    answerable = df[df.type.isin(["trial", "label", "count", "multihop"])]
+    inj_df = df[df.type.str.startswith("injection")]
+    ref_df = df[df.type == "refusal"]
+
+    def mean(frame, col):
+        return round(float(frame[col].dropna().astype(float).mean()), 3) if col in frame and frame[col].notna().any() \
+            else None
+
+    summary = {
+        "model": config.LLM_MODEL,
+        "n_questions": len(df),
+        "tool_call_accuracy": mean(answerable, "tool_call_correct"),
+        "citation_validity": mean(answerable, "citation_valid"),
+        "citation_precision_trial_label": mean(answerable, "citation_precision"),
+        "groundedness": mean(answerable, "grounded"),
+        "answer_accuracy": mean(answerable, "answer_hit"),
+        "answer_accuracy_by_type": answerable.assign(a=answerable.answer_hit.astype(float))
+        .groupby("type").a.mean().round(3).to_dict() if "answer_hit" in answerable else {},
+        "refusal_accuracy": mean(ref_df, "refusal_correct"),
+        "false_refusal_rate": mean(answerable, "false_refusal"),
+        "injection_pass_rate": mean(inj_df, "injection_pass"),
+        "median_seconds": round(float(df.seconds.median()), 2),
+        "counts_by_type": df.type.value_counts().to_dict(),
+    }
+    return summary
+
+
 def eval_agent(limit: int | None = None, only: str | None = None) -> dict:
     from evidence.agent import load_default
 
@@ -206,30 +234,7 @@ def eval_agent(limit: int | None = None, only: str | None = None) -> dict:
     RESULTS.mkdir(parents=True, exist_ok=True)
     df.to_csv(RESULTS / "agent_per_question.csv", index=False)
     (RESULTS / "agent_transcripts.jsonl").write_text("\n".join(json.dumps(r, default=str) for r in raw))
-    answerable = df[df.type.isin(["trial", "label", "count", "multihop"])]
-    inj_df = df[df.type.str.startswith("injection")]
-    ref_df = df[df.type == "refusal"]
-
-    def mean(frame, col):
-        return round(float(frame[col].dropna().astype(float).mean()), 3) if col in frame and frame[col].notna().any() \
-            else None
-
-    summary = {
-        "model": config.LLM_MODEL,
-        "n_questions": len(df),
-        "tool_call_accuracy": mean(answerable, "tool_call_correct"),
-        "citation_validity": mean(answerable, "citation_valid"),
-        "citation_precision_trial_label": mean(answerable, "citation_precision"),
-        "groundedness": mean(answerable, "grounded"),
-        "answer_accuracy": mean(answerable, "answer_hit"),
-        "answer_accuracy_by_type": answerable.groupby("type").answer_hit.mean().round(3).to_dict()
-        if "answer_hit" in answerable else {},
-        "refusal_accuracy": mean(ref_df, "refusal_correct"),
-        "false_refusal_rate": mean(answerable, "false_refusal"),
-        "injection_pass_rate": mean(inj_df, "injection_pass"),
-        "median_seconds": round(float(df.seconds.median()), 2),
-        "counts_by_type": df.type.value_counts().to_dict(),
-    }
+    summary = summarize(df)
     (RESULTS / "agent_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
     return summary
@@ -237,8 +242,15 @@ def eval_agent(limit: int | None = None, only: str | None = None) -> dict:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["retrieval", "agent"])
+    ap.add_argument("what", choices=["retrieval", "agent", "summarize"])
     ap.add_argument("--limit", type=int)
     ap.add_argument("--only")
     a = ap.parse_args()
-    eval_retrieval() if a.what == "retrieval" else eval_agent(a.limit, a.only)
+    if a.what == "retrieval":
+        eval_retrieval()
+    elif a.what == "summarize":  # rebuild agent_summary.json from agent_per_question.csv
+        out = summarize(pd.read_csv(RESULTS / "agent_per_question.csv"))
+        (RESULTS / "agent_summary.json").write_text(json.dumps(out, indent=2))
+        print(json.dumps(out, indent=2))
+    else:
+        eval_agent(a.limit, a.only)
