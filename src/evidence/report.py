@@ -111,9 +111,13 @@ def run() -> dict:
            "index": json.loads((config.INDEX / "index_stats.json").read_text())}
     out["faers"] = faers_charts()
     out["retrieval"] = retrieval_chart()
-    agent = config.ROOT / "eval" / "results" / "agent_summary.json"
-    if agent.exists():
-        out["agent"] = json.loads(agent.read_text())
+    res = config.ROOT / "eval" / "results"
+    if (res / "agent_summary.json").exists():
+        out["agent"] = json.loads((res / "agent_summary.json").read_text())
+        out["agent_runs"] = {name: json.loads((res / sub / "agent_summary.json").read_text())
+                             for name, sub in [("v1", "v1"), ("v2", "."), ("holdout_v1", "holdout_v1"),
+                                               ("holdout_v2", "holdout")]
+                             if (res / sub / "agent_summary.json").exists()}
         examples()
     (DOCS / "metrics.json").write_text(json.dumps(out, indent=2, default=str))
     return out

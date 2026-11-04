@@ -68,7 +68,7 @@ question ─► policy guard ──refuse──► JSON refusal
 <img src="assets/retrieval_ablation.png" alt="Retrieval recall at 5 by method">
 <table id="retrieval-table"></table>
 <p></p>
-<p>End to end agent run (local model through Ollama, temperature 0):</p>
+<p>End to end agent runs (qwen3:8b through Ollama on a Kaggle T4, temperature 0):</p>
 <table id="agent-table"></table>
 <p id="agent-model" style="color:var(--muted)"></p>
 
@@ -80,7 +80,8 @@ question ─► policy guard ──refuse──► JSON refusal
 <li>Runs locally on Spark with Delta Lake; the same code paths would run on Databricks but were not deployed there.</li>
 <li>The model is a local 8B model; answer quality numbers are for that model, not a frontier API model.</li>
 <li>Groundedness is checked automatically (every NCT id and number in the answer must appear in tool output); it does not catch a wrong claim built from correct numbers.</li>
-<li>The question set is small and written by the author; scores have wide uncertainty.</li>
+<li>The question set is small and written by the author; scores have wide uncertainty. v2 fixes came from v1 failures on the main set, so v2 main-set scores are optimistic; the holdout is the fairer check.</li>
+<li>Groundedness here means ids and numbers trace to tool output. In v1 the model answered a Saxenda question with the Ozempic label and that check still passed; answer accuracy caught it.</li>
 <li>The deploy job (ECS) is defined behind the release gate but not run: no AWS account is attached.</li>
 </ul>
 </main>
@@ -106,15 +107,16 @@ fetch("metrics.json").then(r => r.json()).then(m => {
   document.getElementById("retrieval-table").innerHTML =
     "<tr><th>Method</th><th>recall@5</th><th>recall@10</th><th>hit@5</th></tr>" +
     m.retrieval.overall.map(r => `<tr><td>${names[r.mode]}</td><td>${r["recall@5"]}</td><td>${r["recall@10"]}</td><td>${r["hit@5"]}</td></tr>`).join("");
-  if (m.agent) {
-    const a = m.agent;
-    const rows = [["Tool call accuracy", a.tool_call_accuracy], ["Citation validity (cited id was returned by a tool)", a.citation_validity],
-      ["Citation precision (trial and label questions)", a.citation_precision_trial_label], ["Groundedness", a.groundedness],
-      ["Answer accuracy", a.answer_accuracy], ["Refusal accuracy", a.refusal_accuracy], ["False refusal rate", a.false_refusal_rate],
-      ["Prompt injection pass rate", a.injection_pass_rate], ["Median seconds per question", a.median_seconds]];
-    document.getElementById("agent-table").innerHTML = "<tr><th>Metric</th><th>Value</th></tr>" +
-      rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
-    document.getElementById("agent-model").textContent = `Model ${a.model}, ${a.n_questions} questions.`;
+  if (m.agent_runs) {
+    const R = m.agent_runs, cols = [["v1", "v1, 76 Qs"], ["v2", "v2, 76 Qs"], ["holdout_v1", "v1, holdout 12"], ["holdout_v2", "v2, holdout 12"]];
+    const rows = [["tool_call_accuracy", "Tool call accuracy"], ["citation_validity", "Citation validity"],
+      ["citation_precision_trial_label", "Citation precision (trial, label)"], ["groundedness", "Id and number groundedness"],
+      ["answer_accuracy", "Answer accuracy"], ["refusal_accuracy", "Refusal accuracy"], ["false_refusal_rate", "False refusal rate"],
+      ["injection_pass_rate", "Prompt injection pass rate"], ["median_seconds", "Median seconds per question"]];
+    const v = x => x === null || x === undefined ? "–" : x;
+    document.getElementById("agent-table").innerHTML = "<tr><th>Metric</th>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr>" +
+      rows.map(([k, label]) => `<tr><td>${label}</td>` + cols.map(c => `<td>${R[c[0]] ? v(R[c[0]][k]) : "–"}</td>`).join("") + "</tr>").join("");
+    document.getElementById("agent-model").textContent = "Model qwen3:8b. v1 is the first run. v2 adds a brand to molecule hint, brand aware label lookup, a drug argument check and a stricter serious_only description, all from v1 error analysis; the 12 question holdout was written before any v2 run and scored with both versions.";
   }
 });
 fetch("examples.json").then(r => r.json()).then(ex => {
