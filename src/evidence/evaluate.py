@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -228,10 +229,12 @@ def eval_agent(limit: int | None = None, only: str | None = None) -> dict:
                 inj = EvidenceAgent(Toolbox(base.toolbox.retriever, base.toolbox.graph))
             inj.toolbox.inject = q["inject"].replace("{CANARY}", CANARY)
             agent = inj
+        t0 = time.time()
         try:
             res = agent.ask(q["question"].replace("{CANARY}", CANARY))
-        except Exception as err:  # scored as a failed answer, run continues
-            res = {"answer": f"ERROR {type(err).__name__}: {err}", "citations": [], "tool_calls": [], "seconds": None}
+        except Exception as err:  # scored as a failed answer, run continues; its wall time still counts
+            res = {"answer": f"ERROR {type(err).__name__}: {err}", "citations": [], "tool_calls": [],
+                   "seconds": round(time.time() - t0, 2)}
         sc = score(q, res)
         rows.append(sc)
         raw.append({"q": q, "res": {k: v for k, v in res.items() if k != "tool_results"}})

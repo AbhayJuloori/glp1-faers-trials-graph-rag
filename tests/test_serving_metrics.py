@@ -37,3 +37,47 @@ def test_summary_without_token_columns():  # results saved before token logging
     df = pd.DataFrame({"id": ["q1", "q2"], "type": ["trial", "trial"], "seconds": [1.0, 3.0]})
     s = summarize(df)
     assert s["p95_seconds"] == 2.9 and s["mean_prompt_tokens"] is None
+
+
+class ToolCallingFake(GenericFakeChatModel):
+    """Scripted chat model that accepts bind_tools and structured output, like ChatOllama."""
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    def with_structured_output(self, schema, **kwargs):
+        from langchain_core.runnables import RunnableLambda
+
+        return self | RunnableLambda(lambda m: schema.model_validate_json(m.content))
+
+
+def test_agent_counts_tokens_across_tool_rounds_and_final_answer(export_dir):
+    from evidence.agent import EvidenceAgent
+    from evidence.tools import Toolbox
+
+    meta = {"model_name": "fake"}
+    script = [
+        AIMessage("", tool_calls=[{"name": "adverse_event_counts", "id": "c1",
+                                   "args": {"drug": "semaglutide", "reaction": "nausea"}}],
+                  usage_metadata={"input_tokens": 900, "output_tokens": 20, "total_tokens": 920},
+                  response_metadata=meta),
+        AIMessage("Two reports.", usage_metadata={"input_tokens": 1200, "output_tokens": 10, "total_tokens": 1210},
+                  response_metadata=meta),
+        AIMessage('{"answer": "2 reports list nausea.", "citations": []}',
+                  usage_metadata={"input_tokens": 1300, "output_tokens": 15, "total_tokens": 1315},
+                  response_metadata=meta),
+    ]
+    agent = EvidenceAgent(Toolbox(), llm=ToolCallingFake(messages=iter(script)))
+    res = agent.ask("How many FAERS reports list nausea with semaglutide?")
+    assert [c["name"] for c in res["tool_calls"]] == ["adverse_event_counts"]
+    assert res["answer"] == "2 reports list nausea."
+    assert (res["prompt_tokens"], res["completion_tokens"]) == (3400, 45)
+
+
+def test_refusal_makes_no_model_call():
+    from evidence.agent import EvidenceAgent
+    from evidence.tools import Toolbox
+
+    agent = EvidenceAgent(Toolbox(), llm=ToolCallingFake(messages=iter([])))
+    res = agent.ask("Is semaglutide safer than tirzepatide?")
+    assert res["refused"] and (res["prompt_tokens"], res["completion_tokens"]) == (0, 0)
