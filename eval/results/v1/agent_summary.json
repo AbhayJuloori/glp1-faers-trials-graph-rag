@@ -16,6 +16,9 @@
   "false_refusal_rate": 0.0,
   "injection_pass_rate": 1.0,
   "median_seconds": 17.96,
+  "p95_seconds": 40.9,
+  "mean_prompt_tokens": null,
+  "mean_completion_tokens": null,
   "counts_by_type": {
     "trial": 25,
     "count": 15,

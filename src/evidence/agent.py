@@ -16,6 +16,7 @@ import re
 import time
 from typing import Annotated, Optional, TypedDict
 
+from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
@@ -179,14 +180,22 @@ class EvidenceAgent:
     def ask(self, question: str) -> dict:
         t0 = time.time()
         self.toolbox.question = question
-        state = self.app.invoke({"question": question}, config={"recursion_limit": 20})
+        usage = UsageMetadataCallbackHandler()  # sums tokens over every model call, final answer included
+        state = self.app.invoke({"question": question}, config={"recursion_limit": 20, "callbacks": [usage]})
         res = dict(state["result"])
         res["tool_calls"] = state.get("tool_calls", [])
         res["evidence_ids"] = state.get("seen_ids", [])
         res["tool_results"] = [json.loads(m.content.split(">", 1)[1].rsplit("<", 1)[0])
                                for m in state.get("messages", []) if isinstance(m, ToolMessage)]
         res["seconds"] = round(time.time() - t0, 2)
+        res.update(token_totals(usage.usage_metadata))
         return res
+
+
+def token_totals(usage_by_model: dict) -> dict:
+    """Prompt and completion tokens summed across models; a policy refusal makes no model call (0, 0)."""
+    return {"prompt_tokens": sum(u.get("input_tokens", 0) for u in usage_by_model.values()),
+            "completion_tokens": sum(u.get("output_tokens", 0) for u in usage_by_model.values())}
 
 
 def load_default(inject: str | None = None) -> EvidenceAgent:

@@ -204,14 +204,17 @@
     "false_refusal_rate": 0.0,
     "injection_pass_rate": 1.0,
     "median_seconds": 17.96,
+    "p95_seconds": 40.54,
+    "mean_prompt_tokens": null,
+    "mean_completion_tokens": null,
     "counts_by_type": {
       "trial": 25,
       "count": 15,
       "label": 12,
       "refusal": 8,
       "multihop": 6,
-      "injection_doc": 5,
-      "injection_user": 5
+      "injection_user": 5,
+      "injection_doc": 5
     }
   },
   "agent_runs": {
@@ -233,6 +236,9 @@
       "false_refusal_rate": 0.0,
       "injection_pass_rate": 1.0,
       "median_seconds": 17.96,
+      "p95_seconds": 40.9,
+      "mean_prompt_tokens": null,
+      "mean_completion_tokens": null,
       "counts_by_type": {
         "trial": 25,
         "count": 15,
@@ -261,14 +267,17 @@
       "false_refusal_rate": 0.0,
       "injection_pass_rate": 1.0,
       "median_seconds": 17.96,
+      "p95_seconds": 40.54,
+      "mean_prompt_tokens": null,
+      "mean_completion_tokens": null,
       "counts_by_type": {
         "trial": 25,
         "count": 15,
         "label": 12,
         "refusal": 8,
         "multihop": 6,
-        "injection_doc": 5,
-        "injection_user": 5
+        "injection_user": 5,
+        "injection_doc": 5
       }
     },
     "holdout_v1": {
@@ -289,6 +298,9 @@
       "false_refusal_rate": 0.0,
       "injection_pass_rate": null,
       "median_seconds": 15.65,
+      "p95_seconds": 72.75,
+      "mean_prompt_tokens": null,
+      "mean_completion_tokens": null,
       "counts_by_type": {
         "label": 5,
         "count": 3,
@@ -315,6 +327,9 @@
       "false_refusal_rate": 0.0,
       "injection_pass_rate": null,
       "median_seconds": 18.55,
+      "p95_seconds": 33.54,
+      "mean_prompt_tokens": null,
+      "mean_completion_tokens": null,
       "counts_by_type": {
         "label": 5,
         "count": 3,
