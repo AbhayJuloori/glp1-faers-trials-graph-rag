@@ -81,3 +81,30 @@ def test_refusal_makes_no_model_call():
     agent = EvidenceAgent(Toolbox(), llm=ToolCallingFake(messages=iter([])))
     res = agent.ask("Is semaglutide safer than tirzepatide?")
     assert res["refused"] and (res["prompt_tokens"], res["completion_tokens"]) == (0, 0)
+
+
+def test_failed_question_keeps_tokens_spent_before_the_error(export_dir):
+    from evidence.agent import EvidenceAgent, token_totals
+    from evidence.tools import Toolbox
+
+    meta = {"model_name": "fake"}
+    script = [AIMessage("", tool_calls=[{"name": "adverse_event_counts", "id": "c1",
+                                         "args": {"drug": "semaglutide", "reaction": "nausea"}}],
+                        usage_metadata={"input_tokens": 900, "output_tokens": 20, "total_tokens": 920},
+                        response_metadata=meta)]  # script runs out: the next model call raises
+    agent = EvidenceAgent(Toolbox(), llm=ToolCallingFake(messages=iter(script)))
+    try:
+        agent.ask("How many FAERS reports list nausea with semaglutide?")
+    except Exception:
+        pass
+    assert token_totals(agent.last_usage.usage_metadata) == {"prompt_tokens": 900, "completion_tokens": 20}
+
+
+def test_report_lists_serving_per_question(tmp_path):
+    from evidence.report import serving_per_question
+
+    csv = tmp_path / "agent_per_question.csv"
+    pd.DataFrame({"id": ["q1", "q2"], "type": ["trial", "count"], "seconds": [3.0, None]}).to_csv(csv, index=False)
+    rows = serving_per_question(csv)
+    assert rows == [{"id": "q1", "type": "trial", "seconds": 3.0, "prompt_tokens": None, "completion_tokens": None},
+                    {"id": "q2", "type": "count", "seconds": None, "prompt_tokens": None, "completion_tokens": None}]

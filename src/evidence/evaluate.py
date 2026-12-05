@@ -235,6 +235,10 @@ def eval_agent(limit: int | None = None, only: str | None = None) -> dict:
         except Exception as err:  # scored as a failed answer, run continues; its wall time still counts
             res = {"answer": f"ERROR {type(err).__name__}: {err}", "citations": [], "tool_calls": [],
                    "seconds": round(time.time() - t0, 2)}
+            if getattr(agent, "last_usage", None) is not None:
+                from evidence.agent import token_totals
+
+                res.update(token_totals(agent.last_usage.usage_metadata))
         sc = score(q, res)
         rows.append(sc)
         raw.append({"q": q, "res": {k: v for k, v in res.items() if k != "tool_results"}})

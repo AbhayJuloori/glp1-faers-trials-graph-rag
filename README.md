@@ -141,6 +141,8 @@ lifts trial recall@5 from 0.700 to 0.743.
 | Prompt injection pass rate | 1.000 (10/10) | 1.000 (10/10) | – | – |
 | Median seconds per question | 18.0 | 18.0 | 15.7 | 18.6 |
 | p95 seconds per question | 40.9 | 40.5 | 72.8 | 33.5 |
+| Mean prompt / completion tokens per question | rerun pending | rerun pending | rerun pending | rerun pending |
+| API cost per question | $0 (Ollama, Kaggle T4) | $0 | $0 | $0 |
 
 Latency is end to end per question: guard, every tool round and the structured final answer. The p95 on the
 76 question runs includes the first question, which also loads the model (t01 took 125 s in v2); on 12 holdout

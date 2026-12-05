@@ -181,6 +181,7 @@ class EvidenceAgent:
         t0 = time.time()
         self.toolbox.question = question
         usage = UsageMetadataCallbackHandler()  # sums tokens over every model call, final answer included
+        self.last_usage = usage  # still readable when invoke raises, so a failed question keeps its tokens
         state = self.app.invoke({"question": question}, config={"recursion_limit": 20, "callbacks": [usage]})
         res = dict(state["result"])
         res["tool_calls"] = state.get("tool_calls", [])
