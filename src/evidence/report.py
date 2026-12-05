@@ -105,7 +105,7 @@ def examples(ids=("t01", "l01", "c01", "m01", "r01", "d01")) -> list[dict]:
 
 
 def serving_per_question(csv_path) -> list[dict]:
-    """Per question end to end seconds and tokens for the headline run (tokens are null before token logging)."""
+    """Per question end to end seconds and tokens for one run (tokens are null before token logging)."""
     import pandas as pd
 
     df = pd.read_csv(csv_path)
@@ -131,7 +131,10 @@ def run() -> dict:
                              for name, sub in [("v1", "v1"), ("v2", "."), ("holdout_v1", "holdout_v1"),
                                                ("holdout_v2", "holdout")]
                              if (res / sub / "agent_summary.json").exists()}
-        out["agent_serving_per_question"] = serving_per_question(res / "agent_per_question.csv")
+        out["agent_serving_per_question"] = {
+            name: serving_per_question(res / sub / "agent_per_question.csv")
+            for name, sub in [("v1", "v1"), ("v2", "."), ("holdout_v1", "holdout_v1"), ("holdout_v2", "holdout")]
+            if (res / sub / "agent_per_question.csv").exists()}
         examples()
     (DOCS / "metrics.json").write_text(json.dumps(out, indent=2, default=str))
     return out

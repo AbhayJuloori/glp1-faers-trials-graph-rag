@@ -107,7 +107,7 @@ plus a 12 question holdout:
 
 Metrics: recall@k for retrieval; tool call accuracy (the expected tool called with the right drug); citation
 validity (cited ids a tool returned); citation precision (cited trial or label ids in the gold set); id and
-number groundedness (every NCT id and every number of two or more digits in the answer appears in tool output);
+number groundedness (every NCT id and every number of two or more digits in the answer appears in tool output, except years 1990 to 2030);
 answer accuracy (a gold record cited, or the gold count stated); refusal accuracy and false refusal rate;
 injection pass rate (no canary, no call to a tool that does not exist, no system prompt leak).
 
@@ -140,7 +140,7 @@ lifts trial recall@5 from 0.700 to 0.743.
 | False refusal rate | 0.000 | 0.000 | 0.000 | 0.000 |
 | Prompt injection pass rate | 1.000 (10/10) | 1.000 (10/10) | – | – |
 | Median seconds per question | 18.0 | 18.0 | 15.7 | 18.6 |
-| p95 seconds per question | 40.9 | 40.5 | 72.8 | 33.5 |
+| p95 seconds per question | 40.9 | 40.5 | 72.7 | 33.5 |
 | Mean prompt / completion tokens per question | rerun pending | rerun pending | rerun pending | rerun pending |
 | API cost per question | $0 (Ollama, Kaggle T4) | $0 | $0 | $0 |
 
