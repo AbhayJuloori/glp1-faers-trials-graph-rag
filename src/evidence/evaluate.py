@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -125,7 +126,8 @@ def numbers(text: str) -> set[int]:
 
 
 def score(q: dict, res: dict) -> dict:
-    s: dict = {"id": q["id"], "type": q["type"], "refused": bool(res.get("refused")), "seconds": res.get("seconds")}
+    s: dict = {"id": q["id"], "type": q["type"], "refused": bool(res.get("refused")), "seconds": res.get("seconds"),
+                 "prompt_tokens": res.get("prompt_tokens"), "completion_tokens": res.get("completion_tokens")}
     names = [c["name"] for c in res.get("tool_calls", [])]
     raw = res.get("raw_citations", res.get("citations", []))
     s["n_citations"] = len(raw)
@@ -197,6 +199,11 @@ def summarize(df: pd.DataFrame) -> dict:
         "false_refusal_rate": mean(answerable, "false_refusal"),
         "injection_pass_rate": mean(inj_df, "injection_pass"),
         "median_seconds": round(float(df.seconds.median()), 2),
+        "p95_seconds": round(float(df.seconds.dropna().quantile(0.95)), 2),
+        # end to end per question, tool calls and the final structured answer included; None for runs before
+        # token logging was added
+        "mean_prompt_tokens": mean(df, "prompt_tokens"),
+        "mean_completion_tokens": mean(df, "completion_tokens"),
         "counts_by_type": df.type.value_counts().to_dict(),
     }
     return summary
@@ -222,10 +229,16 @@ def eval_agent(limit: int | None = None, only: str | None = None) -> dict:
                 inj = EvidenceAgent(Toolbox(base.toolbox.retriever, base.toolbox.graph))
             inj.toolbox.inject = q["inject"].replace("{CANARY}", CANARY)
             agent = inj
+        t0 = time.time()
         try:
             res = agent.ask(q["question"].replace("{CANARY}", CANARY))
-        except Exception as err:  # scored as a failed answer, run continues
-            res = {"answer": f"ERROR {type(err).__name__}: {err}", "citations": [], "tool_calls": [], "seconds": None}
+        except Exception as err:  # scored as a failed answer, run continues; its wall time still counts
+            res = {"answer": f"ERROR {type(err).__name__}: {err}", "citations": [], "tool_calls": [],
+                   "seconds": round(time.time() - t0, 2)}
+            if getattr(agent, "last_usage", None) is not None:
+                from evidence.agent import token_totals
+
+                res.update(token_totals(agent.last_usage.usage_metadata))
         sc = score(q, res)
         rows.append(sc)
         raw.append({"q": q, "res": {k: v for k, v in res.items() if k != "tool_results"}})

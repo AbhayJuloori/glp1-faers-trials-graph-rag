@@ -104,6 +104,19 @@ def examples(ids=("t01", "l01", "c01", "m01", "r01", "d01")) -> list[dict]:
     return ex
 
 
+def serving_per_question(csv_path) -> list[dict]:
+    """Per question end to end seconds and tokens for one run (tokens are null before token logging)."""
+    import pandas as pd
+
+    df = pd.read_csv(csv_path)
+    cols = [c for c in ("id", "type", "seconds", "prompt_tokens", "completion_tokens") if c in df]
+    rows = df[cols].astype(object).where(df[cols].notna(), None).to_dict("records")
+    for r in rows:
+        r.setdefault("prompt_tokens", None)
+        r.setdefault("completion_tokens", None)
+    return rows
+
+
 def run() -> dict:
     ASSETS.mkdir(parents=True, exist_ok=True)
     out = {"pipeline": json.loads((config.DATA / "reports" / "pipeline_counts.json").read_text()),
@@ -118,6 +131,10 @@ def run() -> dict:
                              for name, sub in [("v1", "v1"), ("v2", "."), ("holdout_v1", "holdout_v1"),
                                                ("holdout_v2", "holdout")]
                              if (res / sub / "agent_summary.json").exists()}
+        out["agent_serving_per_question"] = {
+            name: serving_per_question(res / sub / "agent_per_question.csv")
+            for name, sub in [("v1", "v1"), ("v2", "."), ("holdout_v1", "holdout_v1"), ("holdout_v2", "holdout")]
+            if (res / sub / "agent_per_question.csv").exists()}
         examples()
     (DOCS / "metrics.json").write_text(json.dumps(out, indent=2, default=str))
     return out
