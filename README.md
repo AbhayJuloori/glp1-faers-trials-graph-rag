@@ -149,7 +149,10 @@ Latency is end to end per question: guard, every tool round and the structured f
 questions p95 is close to the slowest single question. The model runs locally through Ollama on a Kaggle T4, so
 there are no API fees. The eval now also logs prompt and completion tokens per question
 (`mean_prompt_tokens`, `mean_completion_tokens` in `agent_summary.json`); the runs above predate that, so token
-counts appear with the next run.
+counts appear with the next run. `agent_summary.json` also has a `cost` block: Ollama runs are recorded at $0,
+and for an OpenAI compatible endpoint set `LLM_PRICE_PROMPT_PER_MTOK` and `LLM_PRICE_COMPLETION_PER_MTOK`
+(USD per million tokens, from the provider's price page) to get `total_usd` and `usd_per_question`. Without
+those prices an API run reports its cost as unknown rather than guessing.
 
 **What failed in v1** (from [eval/results/v1/agent_transcripts.jsonl](eval/results/v1/agent_transcripts.jsonl)):
 

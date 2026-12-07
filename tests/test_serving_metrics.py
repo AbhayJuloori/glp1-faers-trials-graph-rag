@@ -108,3 +108,44 @@ def test_report_lists_serving_per_question(tmp_path):
     rows = serving_per_question(csv)
     assert rows == [{"id": "q1", "type": "trial", "seconds": 3.0, "prompt_tokens": None, "completion_tokens": None},
                     {"id": "q2", "type": "count", "seconds": None, "prompt_tokens": None, "completion_tokens": None}]
+
+
+def _tokens_df():
+    return pd.DataFrame({"id": ["q1", "q2"], "type": ["trial", "count"], "seconds": [1.0, 2.0],
+                         "prompt_tokens": [3_000_000, 1_000_000], "completion_tokens": [100_000, None]})
+
+
+def test_ollama_run_costs_nothing(monkeypatch):
+    from evidence import config
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "ollama")
+    c = summarize(_tokens_df())["cost"]
+    assert c["total_usd"] == 0.0 and c["usd_per_mtok"] == {"prompt": 0.0, "completion": 0.0}
+
+
+def test_api_run_cost_uses_configured_prices(monkeypatch):
+    from evidence import config
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "openai_compatible")
+    monkeypatch.setattr(config, "LLM_PRICE_PROMPT_PER_MTOK", "0.15")
+    monkeypatch.setattr(config, "LLM_PRICE_COMPLETION_PER_MTOK", "0.60")
+    c = summarize(_tokens_df())["cost"]
+    assert c["usd_per_mtok"] == {"prompt": 0.15, "completion": 0.6}
+    assert c["total_usd"] == 0.66 and c["usd_per_question"] == 0.33  # 4M x 0.15 + 0.1M x 0.60
+
+
+def test_api_run_without_prices_reports_unknown_cost(monkeypatch):
+    from evidence import config
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "openai_compatible")
+    monkeypatch.setattr(config, "LLM_PRICE_PROMPT_PER_MTOK", None)
+    c = summarize(_tokens_df())["cost"]
+    assert c["usd_per_mtok"] is None and c["total_usd"] is None
+
+
+def test_cost_unknown_for_results_without_tokens(monkeypatch):
+    from evidence import config
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "ollama")
+    df = pd.DataFrame({"id": ["q1"], "type": ["trial"], "seconds": [1.0]})
+    assert summarize(df)["cost"]["total_usd"] is None

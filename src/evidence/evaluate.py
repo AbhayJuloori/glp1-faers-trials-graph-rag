@@ -176,6 +176,26 @@ def score(q: dict, res: dict) -> dict:
     return s
 
 
+def run_cost(df: pd.DataFrame) -> dict:
+    """Token cost of the run. Ollama is local, so $0; an API run needs both per-token prices set."""
+    if config.LLM_PROVIDER == "ollama":
+        prices = {"prompt": 0.0, "completion": 0.0}
+    elif config.LLM_PRICE_PROMPT_PER_MTOK is None or config.LLM_PRICE_COMPLETION_PER_MTOK is None:
+        prices = None
+    else:
+        prices = {"prompt": float(config.LLM_PRICE_PROMPT_PER_MTOK),
+                  "completion": float(config.LLM_PRICE_COMPLETION_PER_MTOK)}
+    out = {"provider": config.LLM_PROVIDER, "usd_per_mtok": prices, "total_usd": None, "usd_per_question": None}
+    has_tokens = all(c in df and df[c].notna().any() for c in ("prompt_tokens", "completion_tokens"))
+    if prices is None or not has_tokens:
+        return out
+    total = (df.prompt_tokens.fillna(0).sum() * prices["prompt"]
+             + df.completion_tokens.fillna(0).sum() * prices["completion"]) / 1e6
+    out["total_usd"] = round(float(total), 6)
+    out["usd_per_question"] = round(float(total) / len(df), 6)
+    return out
+
+
 def summarize(df: pd.DataFrame) -> dict:
     answerable = df[df.type.isin(["trial", "label", "count", "multihop"])]
     inj_df = df[df.type.str.startswith("injection")]
@@ -204,6 +224,7 @@ def summarize(df: pd.DataFrame) -> dict:
         # token logging was added
         "mean_prompt_tokens": mean(df, "prompt_tokens"),
         "mean_completion_tokens": mean(df, "completion_tokens"),
+        "cost": run_cost(df),
         "counts_by_type": df.type.value_counts().to_dict(),
     }
     return summary

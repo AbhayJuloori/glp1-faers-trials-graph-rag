@@ -19,6 +19,15 @@
   "p95_seconds": 33.54,
   "mean_prompt_tokens": null,
   "mean_completion_tokens": null,
+  "cost": {
+    "provider": "ollama",
+    "usd_per_mtok": {
+      "prompt": 0.0,
+      "completion": 0.0
+    },
+    "total_usd": null,
+    "usd_per_question": null
+  },
   "counts_by_type": {
     "label": 5,
     "count": 3,

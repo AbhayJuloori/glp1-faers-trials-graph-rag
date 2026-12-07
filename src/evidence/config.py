@@ -19,6 +19,10 @@ NEO4J_PASSWORD = os.environ.get("NEO4J_PASSWORD", "glp1evidence")
 
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "ollama")  # ollama | openai_compatible
 LLM_MODEL = os.environ.get("LLM_MODEL", "qwen3:8b")
+# USD per million tokens for an openai_compatible endpoint, copied from the provider's price page for
+# LLM_MODEL. Ollama runs locally and is recorded as $0. Unset on an API run: cost is reported as None.
+LLM_PRICE_PROMPT_PER_MTOK = os.environ.get("LLM_PRICE_PROMPT_PER_MTOK")
+LLM_PRICE_COMPLETION_PER_MTOK = os.environ.get("LLM_PRICE_COMPLETION_PER_MTOK")
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 
 # Brand names map to the molecule. openFDA tags some Ozempic reports with the
